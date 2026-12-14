@@ -419,7 +419,40 @@ class FormatterTest extends TestCase
             ['quinn, jr., dds', 'quinn'],
             ['Boardds', 'boardds'],
             ['lacparm', 'lacparm'],
+            ['Quinn III', 'quinn'],
+            ['Quinn IV', 'quinn'],
+            ['Quinn V', 'quinn'],
+            ['Quinnvi', 'quinnvi'],
+            ['Quinn jr. , sr.', 'quinn'],
+            ['Quinn jr.  , sr.', 'quinn'],
+            ['Quinn , jr.', 'quinn'],
+            [
+                'Quinn, Jr., Sr., 2nd, 3rd, II, III, IV, V, VI, CPA, DC, DDS, VM, JD, MD, PhD',
+                'quinn',
+            ],
         ];
+    }
+
+    public function testFormatFamilyNameLargeStackedSuffixesCompletesInLinearTime(): void
+    {
+        $stackedSuffixes = 'x' . str_repeat(' ii', 10000);
+        $startNanos = hrtime(true);
+        $formatted = $this->formatter->formatFamilyName($stackedSuffixes);
+        $elapsedMs = (hrtime(true) - $startNanos) / 1e6;
+
+        $this->assertEquals('x', $formatted);
+        $this->assertLessThan(2000, $elapsedMs);
+    }
+
+    public function testFormatFamilyNameStackedSuffixesWithNonMatchingTail(): void
+    {
+        $adversarial = 'x' . str_repeat(' jr.  ', 500) . 'zzz';
+        $startNanos = hrtime(true);
+        $formatted = $this->formatter->formatFamilyName($adversarial);
+        $elapsedMs = (hrtime(true) - $startNanos) / 1e6;
+
+        $this->assertEquals($adversarial, $formatted);
+        $this->assertLessThan(2000, $elapsedMs);
     }
 
     /**
