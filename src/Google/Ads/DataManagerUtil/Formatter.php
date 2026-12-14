@@ -20,6 +20,25 @@ namespace Google\Ads\DataManagerUtil;
  */
 class Formatter
 {
+    private const FAMILY_NAME_SUFFIXES = [
+        'iii',
+        'jr.',
+        'sr.',
+        '2nd',
+        '3rd',
+        'cpa',
+        'dds',
+        'phd',
+        'ii',
+        'iv',
+        'vi',
+        'dc',
+        'vm',
+        'jd',
+        'md',
+        'v',
+    ];
+
     /**
      * Returns the normalized and formatted email address as a string.
      *
@@ -260,14 +279,55 @@ class Formatter
         if (strlen($familyName) === 0) {
             throw new \InvalidArgumentException('Family name is blank or empty.');
         }
-        $pattern = '/(?:,\s*|\s+)(?:jr\.|sr\.|2nd|3rd|ii|iii|iv|v|vi|cpa|dc|dds|vm|jd|md|phd)\s?$/i';
-        while (preg_match($pattern, $familyName)) {
-            $familyName = preg_replace($pattern, '', $familyName);
-        }
+        $familyName = $this->stripTrailingFamilyNameSuffixes($familyName);
         if (strlen($familyName) === 0) {
             throw new \InvalidArgumentException('Family name consists solely of a suffix.');
         }
         return $familyName;
+    }
+
+    /**
+     * Strips all trailing family name suffixes in a single linear backward pass to avoid quadratic
+     * regex scans and backtracking.
+     *
+     * @param string $familyName The trimmed, lowercased family name.
+     * @return string The family name without trailing suffixes or trailing whitespace.
+     */
+    private function stripTrailingFamilyNameSuffixes(string $familyName): string
+    {
+        $end = strlen($familyName);
+        while ($end > 0) {
+            $suffixEnd = $end;
+            while ($suffixEnd > 0 && ctype_space($familyName[$suffixEnd - 1])) {
+                $suffixEnd--;
+            }
+            $matchedSuffix = null;
+            foreach (self::FAMILY_NAME_SUFFIXES as $suffix) {
+                $start = $suffixEnd - strlen($suffix);
+                if ($start >= 0 && substr_compare($familyName, $suffix, $start, strlen($suffix)) === 0) {
+                    $matchedSuffix = $suffix;
+                    break;
+                }
+            }
+            if ($matchedSuffix === null) {
+                break;
+            }
+
+            $suffixStart = $suffixEnd - strlen($matchedSuffix);
+            $sepStart = $suffixStart;
+            while ($sepStart > 0 && ctype_space($familyName[$sepStart - 1])) {
+                $sepStart--;
+            }
+
+            if ($sepStart > 0 && $familyName[$sepStart - 1] === ',') {
+                $end = $sepStart - 1;
+            } elseif ($sepStart < $suffixStart) {
+                $end = $sepStart;
+            } else {
+                break;
+            }
+        }
+        return rtrim(substr($familyName, 0, $end));
     }
 
     /**
